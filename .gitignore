@@ -1,0 +1,3 @@
+# Keep SNAP datasets local; commit only the directory placeholder.
+/data/*
+!/data/.gitkeep
