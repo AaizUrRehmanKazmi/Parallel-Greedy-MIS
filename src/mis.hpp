@@ -1,0 +1,21 @@
+#pragma once
+// Common interface for every variant. out[v] == 1 iff v is in the MIS.
+// pi[v] = rank in the greedy order (smaller = earlier). All variants must return the same set as v1 (sequential).
+#include <vector>
+#include "stats.hpp"
+#include "graph.hpp"
+
+typedef std::vector<uint8_t> MisResult;
+typedef MisResult (*MisFn)(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);
+
+// Naming follows the repository design (src/v1_seq.cpp, src/v2_naive.cpp). V3 (TAS-tree wake-up)
+// and V4 (atomic-counter wake-up) are out of scope for this delivery and registered separately.
+MisResult mis_v1(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);  // sequential greedy   (proposal V0)
+MisResult mis_v2(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);  // naive round rescan   (proposal V1)
+
+struct Variant { const char* name; MisFn fn; bool parallel; };
+inline const std::vector<Variant>& variants() {
+    static const std::vector<Variant> v = {
+        {"v1", mis_v1, false}, {"v2", mis_v2, true}};
+    return v;
+}

@@ -1,0 +1,10 @@
+# Keep SNAP datasets local; commit only the directory placeholder.
+/data/*
+!/data/.gitkeep
+
+# Local build products.
+/mis
+/convert
+/test_small
+/test_loader
+/test_tsan
