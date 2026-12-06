@@ -1,0 +1,118 @@
+\documentclass[9pt]{beamer}
+\usetheme{Madrid}
+\usepackage{booktabs}
+\title[Parallel Greedy MIS]{Parallel Greedy Maximal Independent Set\\ with Phase-Parallel Wake-Up}
+\subtitle{Paper 42: Shen, Wan, Gu, Sun (SPAA 2022)}
+\author{Hannan Abid \and Aaiz ur Rehman Kazmi \and Aleena Imran}
+\institute{Team Deadlock -- Section D -- PDC Semester Project}
+\date{}
+\begin{document}
+
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{Problem \& Paper}
+\textbf{Priority-based greedy MIS:} vertex $v$ joins the set iff no earlier-priority
+neighbour ($\pi(u)<\pi(v)$) is already in it. Deterministic for fixed $\pi$.
+\medskip
+
+\textbf{Paper's idea (dependence graph model):} $v$ depends on all earlier neighbours.
+Resolve by \emph{push-based wake-up}: a decided vertex directly notifies dependents,
+instead of every undecided vertex rescanning its list every round.
+\medskip
+
+Goal: reproduce the paper's claim and compare wake-up designs experimentally.
+\end{frame}
+
+\begin{frame}{Variants Implemented}
+\begin{itemize}
+  \item \textbf{V0} sequential baseline (ground truth)
+  \item \textbf{V1} naive round-synchronous rescan -- work grows with \#rounds
+  \item \textbf{V2} atomic-counter wake-up: \texttt{fetch\_sub} per OUT edge, direct exclude on IN
+  \item \textbf{V3} TAS-tree wake-up (\emph{the paper's own method}): padded binary test-and-set tree per vertex, spreads hub contention over $O(\log k)$ cache lines
+  \item \textbf{V4 (ours)} best of V2/V3 + AVX2 init + adaptive schedule (skip parallel region on tiny frontiers) + hub-chunking
+\end{itemize}
+\emph{Out of scope: V5 (MPI), OpenCL/GPU.}
+\end{frame}
+
+\begin{frame}{Correctness Validation}
+\begin{itemize}
+  \item Independent validity checker + exact equality with V0, every variant, 1/2/4/8 threads
+  \item \texttt{make check}: \textbf{0 failures}, all 5 variants
+  \item Full sweep: \textbf{3{,}452 timed trials}, \textbf{0 mismatches} vs.\ V0
+  \item Bounded ThreadSanitizer pass: all warnings trace to a known libgomp/TSan stack
+  false-positive, none in the atomic wake-up logic itself
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Result 1: Work-Efficiency Holds (H1)}
+Adversarial \texttt{path(100k)}, identity order $\Rightarrow$ 100{,}000-round serial chain:
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+ & edge exams & time @ T=1\\
+\midrule
+V1 (rescan) & 5.00 billion & 13{,}438 ms\\
+V2/V3/V4 (wake-up) & 99{,}999 ($=m$) & 8--37 ms\\
+\bottomrule
+\end{tabular}
+\end{center}
+V1 gets \emph{slower} with more threads here (13.4s$\to$25.3s) -- pure sync overhead.
+\end{frame}
+
+\begin{frame}{Result 2: Core Phase vs.\ Total Time (H2)}
+\textbf{Core propagation phase} (isolating the paper's own claim): V2(counter) beats
+V1(rescan) by 1.4--1.9$\times$ on every hub-heavy graph.
+\medskip
+
+\textbf{Total wall-clock}: V1 matches/beats every wake-up design on 9/10 graphs --
+V3(tree) is \emph{slowest} everywhere, by 2--4$\times$. Cause: TAS-tree \emph{init} cost
+(2.5--7$\times$ higher), and V3 does \emph{more} total atomic ops than V2, not fewer
+(e.g.\ com-lj: 47.7M vs.\ 28.4M).
+\medskip
+
+Honest conclusion: the paper's algorithmic win is real in the core phase; it doesn't
+survive setup cost at only 8-way parallelism on these graphs.
+\end{frame}
+
+\begin{frame}{Result 3: Our Extension's Real Win (C4)}
+V4/\texttt{vhybrid} does not uniformly beat the simple counter on typical graphs, but:
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+variant & time @ T=8, adversarial path\\
+\midrule
+V3 / V2 (tree / counter) & 933 / 936 ms\\
+\textbf{V4 (ours, adaptive)} & \textbf{6.6 ms}\\
+\bottomrule
+\end{tabular}
+\end{center}
+$140\times$ speedup: skips the \texttt{\#pragma omp parallel} region entirely when a
+round's frontier is below a threshold (2048) -- eliminates fork/join/barrier overhead
+on near-empty rounds.
+\end{frame}
+
+\begin{frame}{Benchmark Evidence}
+\begin{columns}
+\column{0.5\textwidth}
+\includegraphics[width=\linewidth]{figs/speedup_rmat_22_16.png}\\
+\scriptsize Speedup, rmat:22:16 (hub-heavy)
+\column{0.5\textwidth}
+\includegraphics[width=\linewidth]{figs/atomic_ops.png}\\
+\scriptsize Total atomic RMW ops (H2)
+\end{columns}
+\end{frame}
+
+\begin{frame}{Limitations \& Conclusion}
+\begin{itemize}
+  \item Threads 5--8 are hyperthreads on our 4-core test machine -- caps realistic speedup
+  \item V3/V4's tree-build setup cost dominates on these graph sizes; not re-amortized
+  \item No MPI (V5) or GPU/OpenCL implementation -- out of project scope
+\end{itemize}
+\medskip
+\textbf{Conclusion:} Paper's push-based wake-up reproduces correctly (0 failures / 3{,}452
+trials) and wins in the core phase as claimed; our adaptive extension fixes a different,
+severe pathology (round overhead on tiny frontiers) rather than uniformly beating the
+baseline -- both results reported honestly.
+\end{frame}
+
+\end{document}

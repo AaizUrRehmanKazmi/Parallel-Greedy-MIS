@@ -8,3 +8,13 @@
 /test_small
 /test_loader
 /test_tsan
+
+# LaTeX build artifacts.
+report/*.aux
+report/*.log
+report/*.out
+report/*.nav
+report/*.snm
+report/*.toc
+report/*.vrb
+report/*_build.log

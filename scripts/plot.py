@@ -6,14 +6,16 @@ without it the script prints the summary table instead.
     python3 scripts/plot.py results/all.csv            # writes PNGs into results/plots/
     python3 scripts/plot.py results/all.csv --order random
 
-Version names follow the repo: v1 = sequential, v2 = naive rescan, v3 = TAS tree, v4 = atomic counter.
+Version names follow the repo: v1 = sequential, v2 = naive rescan, v3 = TAS tree, v4 = atomic counter,
+vhybrid = best-of-V2/V3 + AVX2 + adaptive hybrid (the proposal's own "V4").
 Figures: speedup vs threads (per graph), median time (bars), edge examinations (H1), atomic operations and
 extra memory (H2), rounds / dependence depth (H5), and frontier-size profiles if results/profiles exists.
 """
 import argparse, csv, glob, os, statistics as st
 from collections import defaultdict
 
-NAMES = {"v1": "V1 sequential", "v2": "V2 naive rescan", "v3": "V3 TAS tree", "v4": "V4 atomic counter"}
+NAMES = {"v1": "V1 sequential", "v2": "V2 naive rescan", "v3": "V3 TAS tree", "v4": "V4 atomic counter",
+         "vhybrid": "vhybrid (AVX2+adaptive)"}
 
 def load(path, order):
     rows = defaultdict(list); meta = {}
@@ -52,7 +54,7 @@ def main():
         if not threads:
             continue
         fig, ax = plt.subplots(figsize=(5.5, 4))
-        for v in ("v2", "v3", "v4"):
+        for v in ("v2", "v3", "v4", "vhybrid"):
             ys = [base[(g, a.order)] / med[(g, a.order, v, t)] if (g, a.order, v, t) in med and (g, a.order) in base else None for t in threads]
             if any(y is not None for y in ys):
                 ax.plot([t for t, y in zip(threads, ys) if y], [y for y in ys if y], marker="o", label=NAMES[v])
@@ -63,14 +65,14 @@ def main():
     # work counters at the largest thread count (H1/H2): edge examinations, atomic ops, extra memory
     for metric, title in (("edge_exams", "edge examinations (H1)"), ("atomic_ops", "atomic read-modify-writes (H2)"),
                           ("extra_bytes", "extra memory, bytes"), ("rounds", "rounds = dependence depth (H5)")):
-        fig, ax = plt.subplots(figsize=(1.4 * len(graphs) + 3, 4)); w = 0.2
-        for j, v in enumerate(("v1", "v2", "v3", "v4")):
+        fig, ax = plt.subplots(figsize=(1.4 * len(graphs) + 3, 4)); w = 0.16
+        for j, v in enumerate(("v1", "v2", "v3", "v4", "vhybrid")):
             ys = []
             for g in graphs:
                 ks = [k for k in meta if k[0] == g and k[2] == v]
                 ys.append(float(meta[max(ks, key=lambda k: k[3])][metric]) if ks else 0)
             ax.bar([i + j * w for i in range(len(graphs))], ys, w, label=NAMES[v])
-        ax.set_xticks([i + 1.5 * w for i in range(len(graphs))]); ax.set_xticklabels([g.replace(":", "\n", 1) for g in graphs], fontsize=7)
+        ax.set_xticks([i + 2 * w for i in range(len(graphs))]); ax.set_xticklabels([g.replace(":", "\n", 1) for g in graphs], fontsize=7)
         ax.set_yscale("log"); ax.set_title(title); ax.legend(fontsize=7); ax.grid(alpha=.3, axis="y")
         fig.tight_layout(); fig.savefig(f"{a.out}/{metric}.png", dpi=150); plt.close(fig)
     # frontier-size profiles written by --profile (E7)
