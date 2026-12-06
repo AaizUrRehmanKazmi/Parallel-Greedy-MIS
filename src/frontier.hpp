@@ -1,8 +1,12 @@
 #pragma once
-// Shared frontier engine (proposal 4.3), for future wake-up style variants: one persistent parallel region,
+// Shared frontier engine (proposal 4.3), used as-is by v3/v4: one persistent parallel region,
 // dynamic scheduling over the current frontier, per-thread buffers for newly ready vertices,
-// compaction after the barrier. TODO(C4): adaptive hybrid (small frontier -> one thread, no barrier).
-// TODO(C2): split hub neighbour lists; TODO: parallel prefix-sum compaction instead of omp single.
+// compaction after the barrier. C4 (adaptive hybrid: small frontier -> one thread, no barrier) and
+// C2 (split hub neighbour lists) are NOT implemented here -- adding them here would change v3/v4's
+// own measurements, which are meant to isolate the wake-up-rule comparison. Both are implemented
+// instead in vhybrid.cpp's own loop, alongside AVX2 init and the per-vertex TAS/counter choice
+// (see report/04_implementation_v3_v4.md, Section 4.5).
+// TODO: parallel prefix-sum compaction instead of omp single (not pursued -- see proposal H3).
 #include <omp.h>
 #include <vector>
 #include "stats.hpp"

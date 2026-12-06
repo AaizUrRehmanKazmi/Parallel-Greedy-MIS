@@ -1,6 +1,6 @@
 CXX      ?= g++
 CXXFLAGS ?= -O3 -march=native -fopenmp -std=c++17 -Wall -Wextra
-SRC      := src/graph.cpp src/gen.cpp src/prio.cpp src/checker.cpp src/v1_seq.cpp src/v2_naive.cpp
+SRC      := src/graph.cpp src/gen.cpp src/prio.cpp src/checker.cpp src/v1_seq.cpp src/v2_naive.cpp src/v3_tas.cpp src/v4_atomic.cpp src/vhybrid.cpp
 HDR      := $(wildcard src/*.hpp)
 
 all: mis test_small test_loader convert
@@ -19,7 +19,7 @@ test_loader: tests/test_loader.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) -Isrc tests/test_loader.cpp $(SRC) -o test_loader
 
 tsan: tests/test_small.cpp $(SRC) $(HDR)
-	$(CXX) -O1 -g -fopenmp -std=c++17 -fsanitize=thread -Isrc tests/test_small.cpp $(SRC) -o test_tsan
+	$(CXX) -O1 -g -fopenmp -std=c++17 -mavx2 -fsanitize=thread -Isrc tests/test_small.cpp $(SRC) -o test_tsan
 
 check: test_small test_loader
 	./test_loader

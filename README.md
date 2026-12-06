@@ -1,92 +1,116 @@
-# Parallel Greedy MIS
+# Parallel Greedy MIS — Team Deadlock (Section D)
 
-## Requirements
+Paper 42: Shen, Wan, Gu, Sun, *"Many Sequential Iterative Algorithms Can Be Parallel and
+(Nearly) Work-efficient"* (SPAA 2022). Priority-based greedy Maximal Independent Set, parallelized
+with phase-parallel push-based wake-up. See `report/report.pdf` for the full technical report and
+`report/slides.pdf` for the presentation; `report/03_*.md`–`report/05_*.md` are the detailed,
+per-variant design/evaluation notes the PDF report was condensed from.
 
-- GCC/G++ with C++17 and OpenMP support
+## Dependencies
+
+- GCC/G++ with C++17 and OpenMP support (built/tested with GCC, `-O3 -march=native -fopenmp`;
+  needs an x86_64 CPU with AVX2 for `vhybrid`)
 - GNU Make
-- Python 3 only for the optional dataset download scripts
+- Python 3 only for the optional SNAP dataset download script
+- No third-party C++ libraries. On Debian/Ubuntu: `sudo apt install build-essential`
 
-There are no third-party C++ libraries. On Debian/Ubuntu, install the compiler and
-build tools with `sudo apt install build-essential`.
-
-## Build and verify
-
-From the repository root:
+## Build
 
 ```sh
 make
+```
+
+Builds `mis` (the benchmark/CLI harness), `convert` (edge-list → binary CSR), and the test
+executables `test_small` / `test_loader`.
+
+## Verify correctness
+
+```sh
 make check
 ```
 
-`make` builds `mis`, `convert`, and the test executables. `make check` runs the
-graph-loader tests and the small-graph correctness suite.
+Runs the graph-loader tests and the small-graph correctness suite (hand-built graphs + thousands
+of random graphs, all 5 variants, 1/2/4/8 threads) against the sequential baseline. Expect
+`0 failures`.
 
-Run the sequential baseline (v1) on a generated graph:
-
-```sh
-./mis --graph path:10000 --order random --version v1 \
-  --threads 1 --runs 3 --warmup 1
-```
-
-Other useful generated graph inputs include `er:200000:10`, `rmat:17:16`,
-`grid:500:500`, `path:200000`, and `ring:200000`. `--version all` runs every
-variant; use `--version v1` when you only need the baseline.
-
-## Using SNAP datasets
-
-The `data/` directory is intentionally not tracked. To download one dataset and
-create the faster binary CSR cache:
+## Run
 
 ```sh
-python3 scripts/download_data.py web-Google --convert
-./mis --graph bin:data/web-Google.csr --order random --version v1 \
-  --threads 1 --runs 3 --warmup 1
+./mis --graph <graph-spec> --order <random|degdesc|identity> --version <v1|v2|v3|v4|vhybrid|all> \
+      --threads 1,2,4,8 --runs 10 --csv results/all.csv
 ```
 
-`make` must be run first because `--convert` uses the `convert` executable.
-Alternatively, convert an existing edge-list file directly:
+- **Graph specs:** `er:N:deg` (Erdős–Rényi), `rmat:log2N:deg` (R-MAT), `grid:W:H`, `path:N`,
+  `ring:N`, `file:path/to/edgelist.txt` (plain edge-list text), `bin:path/to/file.csr` (binary
+  cache from `convert`).
+- **Output:** one CSV row per (variant, graph, order, thread-count, run) with timing (`time_ms`,
+  `init_ms`, `core_ms`), `rounds`, `edge_exams`, `atomic_ops`, `extra_bytes`, `mis_size`, and
+  `status` (`ok` / mismatch-vs-v1 / timeout). `--version all` runs every variant and cross-checks
+  each one's `mis_size` against `v1` automatically.
+
+Example:
+```sh
+./mis --graph rmat:17:16 --order random --version all --threads 1,2,4,8 --runs 5
+```
+
+### Real-world datasets (SNAP)
 
 ```sh
-./convert data/web-Google.txt data/web-Google.csr
+python3 scripts/download_data.py web-Google roadNet-CA com-lj --convert
+./mis --graph bin:data/web-Google.csr --order random --version all --threads 1,2,4,8 --runs 5
 ```
+`make` must be run first (uses `convert`). `data/` is intentionally not included in this archive
+(re-download with the command above); it is gitignored in the source repository.
 
-The repository's loader also accepts text directly, for example
-`--graph file:data/web-Google.txt`.
-
-## Status: v1 and v2 implemented; v3/v4 are next
-
-Each variant has the same interface declared in `src/mis.hpp`:
-
-```cpp
-MisResult mis_vN(const CSR&, const std::vector<uint32_t>&,
-                 const Params&, Stats&);
-```
-
-`pi[v]` is the priority rank of vertex `v` (smaller means earlier), and each
-implementation must return exactly the same membership vector as v1 for that
-graph and priority order.
-
-- v1: `src/v1_seq.cpp` (sequential greedy baseline) — done.
-- v2: `src/v2_naive.cpp` (round-based neighbour rescan, OpenMP) — done, see
-  `report/03_implementation_v1_v2.md` for the design and measured speedups.
-- v3 (TAS-tree wake-up) and v4 (atomic-counter wake-up) are **not yet started**:
-  add `src/v3_tas.cpp` / `src/v4_atomic.cpp` implementing `mis_v3`/`mis_v4`,
-  declare and register them in `src/mis.hpp` (see the `mis_v1`/`mis_v2`
-  declarations and the `variants()` list there for the pattern), and add the
-  new `.cpp` files to `SRC` in the `Makefile`. `src/frontier.hpp` has a shared
-  round-synchronous frontier engine intended for this kind of wake-up design.
-
-After implementing a variant, rebuild and run `make check`. The suite checks
-results against v1 over hand-built and random graphs and thread counts 1, 2, 4,
-and 8.
-
-To run v2 from the benchmark harness:
+### Full experiment sweep (reproduces the report's numbers)
 
 ```sh
-./mis --graph er:200000:10 --order random --version v2 \
-  --threads 1,2,4,8 --runs 5 --warmup 1
+bash scripts/run_all.sh full          # writes results/all.csv + results/profiles/
+python3 scripts/plot.py results/all.csv --order random   # writes results/plots/*.png
 ```
 
-Once v3/v4 are registered in `variants()`, `--version v3` / `--version v4` (or
-`--version all`) will pick them up automatically; the harness checks each
-result against v1 by default.
+## Variants (`src/mis.hpp`)
+
+| name | file | proposal name | technique |
+|---|---|---|---|
+| `v1` | `src/v1_seq.cpp` | V0 | sequential baseline |
+| `v2` | `src/v2_naive.cpp` | V1 | round-synchronous neighbour rescan |
+| `v3` | `src/v3_tas.cpp` | V3 | TAS-tree wake-up (the paper's own method) |
+| `v4` | `src/v4_atomic.cpp` | V2 | atomic-counter wake-up |
+| `vhybrid` | `src/vhybrid.cpp` | V4 | best-of-V2/V3 + AVX2 init + adaptive schedule + hub chunking |
+
+Every variant implements `MisResult mis_vN(const CSR&, const std::vector<uint32_t>& pi, const
+Params&, Stats&)` and must return exactly the same membership set as `v1` for a given priority
+order `pi` (smaller rank = earlier/higher priority).
+
+Not implemented (out of scope per project proposal): V5 (MPI, stretch goal), OpenCL/GPU.
+
+## ThreadSanitizer
+
+```sh
+make tsan
+OMP_NUM_THREADS=4 TSAN_OPTIONS=halt_on_error=0 timeout 280 ./test_tsan 80
+```
+Expect libgomp/stack-related false-positive warnings (documented in `report/04_*.md`, Section
+4.4); `make check`'s 0-failure, thread-count-deterministic results are the authoritative
+correctness evidence for the atomic wake-up logic itself.
+
+## Repository layout
+
+```
+src/            algorithm implementations, graph/CSR, generators, priority, checker
+tests/          correctness tests (test_small.cpp, test_loader.cpp)
+scripts/        download_data.py, run_all.sh (experiment sweep), plot.py
+report/         report.tex/.pdf (technical report), slides.tex/.pdf (presentation),
+                03/04/05_*.md (detailed per-topic design & evaluation notes)
+results/        results/all.csv, results/profiles/, results/plots/ (regenerated by the commands above)
+```
+
+## Acknowledgements
+
+Algorithmic ideas (phase-parallel framework, TAS-tree wake-up) are from Shen, Wan, Gu, Sun, SPAA
+2022 (Paper 42) and are credited as such; all implementation code is original to this group.
+Datasets: J. Leskovec, A. Krevl, *SNAP Datasets* (2014) — web-Google, roadNet-CA, com-LiveJournal.
+R-MAT generator follows D. Chakrabarti et al., SDM 2004 (reimplemented from the published model, no
+code copied). AI assistance (Claude, Anthropic) was used for implementation, debugging, and report
+drafting under the authors' direct supervision and review.
