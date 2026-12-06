@@ -1,5 +1,5 @@
 #pragma once
-// Shared frontier engine for V2 and V3 (proposal 4.3): one persistent parallel region,
+// Shared frontier engine (proposal 4.3), for future wake-up style variants: one persistent parallel region,
 // dynamic scheduling over the current frontier, per-thread buffers for newly ready vertices,
 // compaction after the barrier. TODO(C4): adaptive hybrid (small frontier -> one thread, no barrier).
 // TODO(C2): split hub neighbour lists; TODO: parallel prefix-sum compaction instead of omp single.
