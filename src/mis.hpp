@@ -8,16 +8,14 @@
 typedef std::vector<uint8_t> MisResult;
 typedef MisResult (*MisFn)(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);
 
-// Naming follows the repository design (src/v1_seq.cpp ... v4_atomic.cpp):
+// Naming follows the repository design (src/v1_seq.cpp, src/v2_naive.cpp). V3 (TAS-tree wake-up)
+// and V4 (atomic-counter wake-up) are out of scope for this delivery and registered separately.
 MisResult mis_v1(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);  // sequential greedy   (proposal V0)
 MisResult mis_v2(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);  // naive round rescan   (proposal V1)
-MisResult mis_v3(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);  // TAS-tree wake-up     (proposal V3)
-MisResult mis_v4(const CSR&, const std::vector<uint32_t>&, const Params&, Stats&);  // atomic-counter wake-up (proposal V2)
-// Extensions (AVX2 init, adaptive hybrid, tuned scheduling) go in src/v5_best.cpp, then register below.
 
 struct Variant { const char* name; MisFn fn; bool parallel; };
 inline const std::vector<Variant>& variants() {
     static const std::vector<Variant> v = {
-        {"v1", mis_v1, false}, {"v2", mis_v2, true}, {"v3", mis_v3, true}, {"v4", mis_v4, true}};
+        {"v1", mis_v1, false}, {"v2", mis_v2, true}};
     return v;
 }

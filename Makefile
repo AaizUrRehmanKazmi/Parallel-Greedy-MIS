@@ -1,6 +1,6 @@
 CXX      ?= g++
 CXXFLAGS ?= -O3 -march=native -fopenmp -std=c++17 -Wall -Wextra
-SRC      := src/graph.cpp src/gen.cpp src/prio.cpp src/checker.cpp src/v1_seq.cpp src/v2_naive.cpp src/v3_tas.cpp src/v4_atomic.cpp
+SRC      := src/graph.cpp src/gen.cpp src/prio.cpp src/checker.cpp src/v1_seq.cpp src/v2_naive.cpp
 HDR      := $(wildcard src/*.hpp)
 
 all: mis test_small test_loader convert

@@ -16,7 +16,7 @@ struct Stats {
     uint64_t atomic_ops = 0;     // atomic read-modify-writes (counter decrements / TAS steps)
     uint64_t extra_bytes = 0;    // auxiliary memory beyond the CSR and the output
     bool timed_out = false;
-    bool is_stub = false;        // set by the placeholder bodies of v2/v3/v4 until a member implements them
+    bool is_stub = false;        // set by a placeholder variant body until implemented (unused for v1/v2)
     std::vector<uint32_t> frontier;  // frontier size per round (parallelism profile)
 };
 

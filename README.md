@@ -53,7 +53,7 @@ Alternatively, convert an existing edge-list file directly:
 The repository's loader also accepts text directly, for example
 `--graph file:data/web-Google.txt`.
 
-## Implementing v2-v4
+## Status: v1 and v2 implemented; v3/v4 are next
 
 Each variant has the same interface declared in `src/mis.hpp`:
 
@@ -64,25 +64,29 @@ MisResult mis_vN(const CSR&, const std::vector<uint32_t>&,
 
 `pi[v]` is the priority rank of vertex `v` (smaller means earlier), and each
 implementation must return exactly the same membership vector as v1 for that
-graph and priority order. The assigned implementation files contain algorithm
-notes and required statistics:
+graph and priority order.
 
-- v2: `src/v2_naive.cpp` (round-based neighbor rescan)
-- v3: `src/v3_tas.cpp` (TAS-tree wake-up)
-- v4: `src/v4_atomic.cpp` (atomic-counter wake-up)
+- v1: `src/v1_seq.cpp` (sequential greedy baseline) — done.
+- v2: `src/v2_naive.cpp` (round-based neighbour rescan, OpenMP) — done, see
+  `report/03_implementation_v1_v2.md` for the design and measured speedups.
+- v3 (TAS-tree wake-up) and v4 (atomic-counter wake-up) are **not yet started**:
+  add `src/v3_tas.cpp` / `src/v4_atomic.cpp` implementing `mis_v3`/`mis_v4`,
+  declare and register them in `src/mis.hpp` (see the `mis_v1`/`mis_v2`
+  declarations and the `variants()` list there for the pattern), and add the
+  new `.cpp` files to `SRC` in the `Makefile`. `src/frontier.hpp` has a shared
+  round-synchronous frontier engine intended for this kind of wake-up design.
 
 After implementing a variant, rebuild and run `make check`. The suite checks
 results against v1 over hand-built and random graphs and thread counts 1, 2, 4,
-and 8. Until a placeholder is replaced, the suite can still exit successfully;
-its `NOTE: ... placeholder (stub) variants` line means those variants have not
-passed as implementations yet.
+and 8.
 
-To run one implemented variant from the benchmark harness:
+To run v2 from the benchmark harness:
 
 ```sh
 ./mis --graph er:200000:10 --order random --version v2 \
   --threads 1,2,4,8 --runs 5 --warmup 1
 ```
 
-Replace `v2` with `v3` or `v4` as appropriate. The harness checks each result
-against v1 by default.
+Once v3/v4 are registered in `variants()`, `--version v3` / `--version v4` (or
+`--version all`) will pick them up automatically; the harness checks each
+result against v1 by default.

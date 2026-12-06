@@ -33,7 +33,7 @@ static MisResult oracle_matrix(const CSR& g, const vector<uint32_t>& pi) {
 
 static void run_case(const string& name, const CSR& g, const vector<uint32_t>& pi, int repeats) {
     Params p0; Stats s;
-    long rounds_ref = -1;  // V2, V3, V4 are round-synchronous: all must report the same dependence depth
+    long rounds_ref = -1;  // every round-synchronous parallel variant must report the same dependence depth
     MisResult ref = mis_v1(g, pi, p0, s);
     string why;
     if (g.n <= 300 && oracle_matrix(g, pi) != ref) { printf("FAIL %s: V1 (sequential) differs from the matrix oracle\n", name.c_str()); ++failures; }
@@ -124,6 +124,6 @@ int main(int argc, char** argv) {
         run_case("er5000#" + to_string(t), h, make_priorities(h, "degdesc", t), 10);
     }
     printf("%ld checks, %ld failures\n", checks, failures);
-    if (stub_runs) printf("NOTE: %ld runs used placeholder (stub) variants: v2/v3/v4 are not implemented yet\n", stub_runs);
+    if (stub_runs) printf("NOTE: %ld runs used placeholder (stub) variants that are not implemented yet\n", stub_runs);
     return failures ? 1 : 0;
 }
